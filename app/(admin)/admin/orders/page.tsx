@@ -136,7 +136,7 @@ export default function AdminOrdersPage() {
                 Mark Delivered
               </DropdownMenuItem>
             )}
-            {!["cancelled", "refunded", "delivered"].includes(order.status) && (
+            {["pending", "processing"].includes(order.status) && (
               <>
                 <DropdownMenuItem
                   className="text-destructive"

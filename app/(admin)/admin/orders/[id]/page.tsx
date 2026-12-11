@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, MapPin, CreditCard, Package, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,11 +24,18 @@ import { toast } from "sonner";
 import { getOrder, updateOrderStatus } from "@/lib/services/order.service";
 import type { AdminOrder, OrderStatus } from "@/lib/admin-types";
 
+const allowedStatusTransitions: Record<OrderStatus, OrderStatus[]> = {
+  pending: ["processing", "cancelled"],
+  processing: ["shipped", "cancelled"],
+  shipped: ["delivered"],
+  delivered: ["refunded"],
+  cancelled: [],
+  refunded: [],
+};
 const statusFlow: OrderStatus[] = ["pending", "processing", "shipped", "delivered"];
 
 export default function OrderDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const orderId = Number(params.id);
 
@@ -92,17 +99,11 @@ export default function OrderDetailPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {statusFlow.map((s) => (
+              {[...new Set([order.status, ...allowedStatusTransitions[order.status]])].map((s) => (
                 <SelectItem key={s} value={s} className="capitalize">
                   {s}
                 </SelectItem>
               ))}
-              <SelectItem value="cancelled" className="text-destructive">
-                Cancelled
-              </SelectItem>
-              <SelectItem value="refunded" className="text-destructive">
-                Refunded
-              </SelectItem>
             </SelectContent>
           </Select>
         </div>

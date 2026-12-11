@@ -1,55 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminGetProfile, adminLogout } from "@/lib/admin-actions";
+import { adminProfileQueryOptions } from "@/lib/admin-session";
 import { hasPermission } from "@/lib/services/auth.service";
-import {
-  getAdminStoredUser,
-  getAdminStoredRole,
-  setAdminStoredUser,
-  setAdminStoredRole,
-  clearAdminSession,
-} from "@/lib/cookie-utils";
+import { clearAdminSession } from "@/lib/cookie-utils";
 import type { AdminRole, ApiAdminUser, Permission } from "@/lib/admin-types";
 import { toast } from "sonner";
 
-// ==============================
-// ADMIN AUTH HOOK
-// ==============================
-
 /**
- * @param hasServerSession - Whether the server saw an admin cookie. The
- *   backend profile endpoint still validates the session before access is granted.
+ * Middleware verifies the session and seeds its sanitized profile into this
+ * shared query. Child admin components reuse the cache instead of requesting
+ * the same profile independently.
  */
-export function useAdminAuth(hasServerSession = false) {
+export function useAdminAuth(
+  initialProfile: ApiAdminUser | null = null,
+  skipProfileCheck = false,
+) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [user, setUser] = useState<ApiAdminUser | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const profileQuery = useQuery(
+    adminProfileQueryOptions(initialProfile, skipProfileCheck, adminGetProfile),
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // On mount, validate the server-held session against the backend.
-  useEffect(() => {
-    const stored = getAdminStoredUser();
-    setUser(stored);
-    adminGetProfile().then((res) => {
-      if (res.success && res.data) {
-        setIsAuthenticated(true);
-        setUser(res.data);
-        setAdminStoredUser(res.data);
-        setAdminStoredRole(res.data.role);
-      } else {
-        setIsAuthenticated(false);
-        if (hasServerSession) clearAdminSession();
-      }
-    }).catch(() => {
-      setIsAuthenticated(false);
-    }).finally(() => setIsInitialized(true));
-  }, [hasServerSession]); // eslint-disable-line react-hooks/exhaustive-deps
+  const user = profileQuery.data?.success ? profileQuery.data.data || null : null;
+  const isAuthenticated = Boolean(user);
+  const isInitialized = skipProfileCheck || !profileQuery.isLoading;
 
   const login = useCallback(
     async (credentials: { email: string; password: string }) => {
@@ -63,20 +43,20 @@ export function useAdminAuth(hasServerSession = false) {
         }
 
         if (result.data) {
-          setAdminStoredUser(result.data.user);
-          setAdminStoredRole(result.data.user.role);
-          setUser(result.data.user);
+          queryClient.setQueryData(["admin-profile"], {
+            success: true,
+            message: result.message,
+            data: result.data.user,
+          });
         }
 
-        setIsAuthenticated(true);
-        queryClient.invalidateQueries({ queryKey: ["admin-profile"] });
         toast.success("Welcome to Admin Panel");
         router.push("/admin");
       } finally {
         setIsLoading(false);
       }
     },
-    [queryClient, router]
+    [queryClient, router],
   );
 
   const logout = useCallback(async () => {
@@ -84,8 +64,6 @@ export function useAdminAuth(hasServerSession = false) {
     try {
       await adminLogout();
       clearAdminSession();
-      setIsAuthenticated(false);
-      setUser(null);
       queryClient.clear();
       router.push("/admin/login");
       toast.success("Logged out successfully");
@@ -95,17 +73,13 @@ export function useAdminAuth(hasServerSession = false) {
   }, [queryClient, router]);
 
   const checkPermission = useCallback(
-    (permission: Permission) => {
-      return hasPermission((user?.role as AdminRole) || null, permission);
-    },
-    [user]
+    (permission: Permission) => hasPermission(user?.role || null, permission),
+    [user],
   );
-
-  const role: AdminRole | null = (user?.role as AdminRole) || (getAdminStoredRole() as AdminRole | null);
 
   return {
     user,
-    role,
+    role: (user?.role as AdminRole) || null,
     isAuthenticated,
     isInitialized,
     isLoading,
@@ -116,16 +90,13 @@ export function useAdminAuth(hasServerSession = false) {
   };
 }
 
-// ==============================
-// PERMISSION HOOK
-// ==============================
 export function usePermissions() {
   const { user } = useAdminAuth();
   const role = (user?.role as AdminRole) || null;
 
   const can = useCallback(
     (permission: Permission) => hasPermission(role, permission),
-    [role]
+    [role],
   );
 
   return { role, can };

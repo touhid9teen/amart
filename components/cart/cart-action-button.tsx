@@ -2,6 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import type { Product } from "@/lib/types";
+import { MAX_CART_ITEM_QUANTITY } from "@/lib/cart-utils";
 
 interface CartActionButtonProps {
   product: Product;
@@ -64,7 +65,9 @@ export default function CartActionButton({
       <span className="w-1/3 text-center">{quantity}</span>
       <button
         onClick={() => incrementQuantity(product)}
-        className="w-1/3 h-full flex items-center justify-center"
+        disabled={quantity >= MAX_CART_ITEM_QUANTITY}
+        aria-label="Increase quantity"
+        className="w-1/3 h-full flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50"
       >
         +
       </button>

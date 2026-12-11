@@ -9,6 +9,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import type { Product } from "@/lib/types";
+import { MAX_CART_ITEM_QUANTITY } from "@/lib/cart-utils";
 
 export default function ProductDetailClient({ product }: { product: Product }) {
   const router = useRouter();
@@ -18,7 +19,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
 
   useEffect(() => {
     if (product) {
-      const existing = cartItems[product.id] as any;
+      const existing = cartItems[product.id];
       setQuantity(existing?.quantity || 0);
     }
   }, [cartItems, product]);
@@ -47,29 +48,31 @@ export default function ProductDetailClient({ product }: { product: Product }) {
   const handleAddToCart = () => {
     setAdding(true);
     const clean = cleanProduct(product);
-    const existing = (cartItems[clean.id] as any) || { ...clean, quantity: 0 };
+    const existing = cartItems[clean.id] || { ...clean, quantity: 0 };
+    const nextQuantity = Math.min(existing.quantity + 1, MAX_CART_ITEM_QUANTITY);
     const updated = {
       ...cartItems,
-      [clean.id]: { ...clean, quantity: existing.quantity + 1 },
+      [clean.id]: { ...clean, quantity: nextQuantity },
     };
     updateCart(updated);
-    setQuantity(existing.quantity + 1);
+    setQuantity(nextQuantity);
     setAdding(false);
   };
 
   const incrementQuantity = () => {
     const clean = cleanProduct(product);
-    const existing = (cartItems[clean.id] as any) || { ...clean, quantity: 0 };
+    const existing = cartItems[clean.id] || { ...clean, quantity: 0 };
+    const nextQuantity = Math.min(existing.quantity + 1, MAX_CART_ITEM_QUANTITY);
     const updated = {
       ...cartItems,
-      [clean.id]: { ...clean, quantity: existing.quantity + 1 },
+      [clean.id]: { ...clean, quantity: nextQuantity },
     };
     updateCart(updated);
-    setQuantity(existing.quantity + 1);
+    setQuantity(nextQuantity);
   };
 
   const decrementQuantity = () => {
-    const existing = cartItems[product.id] as any;
+    const existing = cartItems[product.id];
     if (!existing || existing.quantity <= 1) {
       const updated = { ...cartItems };
       delete updated[product.id];

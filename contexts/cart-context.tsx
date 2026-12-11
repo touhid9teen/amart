@@ -8,6 +8,7 @@ import {
   ReactNode,
 } from "react";
 import type { CartItem } from "@/lib/types";
+import { getCartTotals, loadCart, normalizeCart, persistCart } from "@/lib/cart-utils";
 
 type CartContextType = {
   cartCount: number;
@@ -17,35 +18,6 @@ type CartContextType = {
   totalAmount: number;
   updateCart: (updatedItems: Record<string, CartItem>) => void;
 };
-
-function normalizeCart(value: unknown): Record<string, CartItem> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const result: Record<string, CartItem> = {};
-  for (const [key, raw] of Object.entries(value)) {
-    if (!raw || typeof raw !== "object") continue;
-    const item = raw as Partial<CartItem>;
-    const id = Number(item.id ?? key);
-    const quantity = Number(item.quantity);
-    const sellingPice = Number(item.sellingPice);
-    if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100 || !Number.isFinite(sellingPice) || sellingPice < 0) continue;
-    result[String(id)] = {
-      id,
-      name: typeof item.name === "string" ? item.name : "Product",
-      sellingPice,
-      quantity,
-      image: typeof item.image === "string" ? item.image : undefined,
-    };
-  }
-  return result;
-}
-
-function getTotals(items: Record<string, CartItem>) {
-  const values = Object.values(items);
-  return {
-    count: values.reduce((sum, item) => sum + item.quantity, 0),
-    total: values.reduce((sum, item) => sum + item.quantity * item.sellingPice, 0),
-  };
-}
 
 const CartContext = createContext<CartContextType>({
   cartCount: 0,
@@ -65,29 +37,24 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     let storedItems: Record<string, CartItem> = {};
     try {
-      storedItems = normalizeCart(JSON.parse(localStorage.getItem("items") || "{}"));
+      storedItems = loadCart(localStorage);
     } catch {
       // Ignore and repair malformed cart storage.
     }
-    const { count, total } = getTotals(storedItems);
+    const { count, total } = getCartTotals(storedItems);
     setCartItems(storedItems);
     setCartCount(count);
     setTotalAmount(total);
-    try { localStorage.setItem("items", JSON.stringify(storedItems)); } catch { /* Storage may be disabled. */ }
   }, []);
 
   const updateCart = (updatedItems: Record<string, CartItem>) => {
     const saveItems = normalizeCart(updatedItems);
-    const { count, total } = getTotals(saveItems);
+    const { count, total } = getCartTotals(saveItems);
     setCartItems(saveItems);
     setCartCount(count);
     setTotalAmount(total);
 
-    try {
-      localStorage.setItem("items", JSON.stringify(saveItems));
-      localStorage.setItem("count", String(count));
-      localStorage.setItem("total", String(total));
-    } catch { /* Cart remains available in memory if storage is unavailable. */ }
+    try { persistCart(localStorage, saveItems); } catch { /* Storage may be disabled. */ }
   };
 
   return (

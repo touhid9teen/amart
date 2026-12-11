@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   MapPin,
@@ -14,7 +13,6 @@ import {
   AlertCircle,
   ChevronRight,
   Phone,
-  User,
   ShoppingBag,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +22,6 @@ const checkoutSchema = z.object({
   firstName: z.string().trim().min(1, "Enter your first name."),
   lastName: z.string().trim().min(1, "Enter your last name."),
   phone: z.string().trim().regex(/^(?:01[3-9]\d{8}|\+8801[3-9]\d{8})$/, "Enter a valid Bangladesh mobile number."),
-  email: z.string().trim().refine((value) => !value || z.email().safeParse(value).success, "Enter a valid email address."),
   city: z.string(),
   area: z.string(),
   address: z.string().trim().min(5, "Enter a complete delivery address."),
@@ -36,7 +33,6 @@ export interface CheckoutFormData {
   firstName: string;
   lastName: string;
   phone: string;
-  email: string;
   city: string;
   area: string;
   address: string;
@@ -60,7 +56,6 @@ const initialFormData: CheckoutFormData = {
   firstName: "",
   lastName: "",
   phone: "",
-  email: "",
   city: "",
   area: "",
   address: "",
@@ -395,38 +390,6 @@ export default function CheckoutComponent({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="email"
-                className="text-sm font-semibold"
-                style={{ color: "#333" }}
-              >
-                Email
-              </Label>
-              <div
-                className="flex items-center rounded-xl overflow-hidden transition-colors duration-200 focus-within:ring-2 focus-within:ring-green-700/40 focus:border-green-700"
-                style={{
-                  border: "1px solid #e0dcd4",
-                  background: "#fafaf8",
-                }}
-              >
-                <span
-                  className="flex items-center justify-center flex-shrink-0"
-                  style={{ width: 40, height: 42, color: "#999" }}
-                >
-                  <User size={15} />
-                </span>
-                <input
-                id="email"
-                type="email"
-                placeholder="your@email.com"
-                value={formData.email}
-                onChange={(e) => handleInputChange("email", e.target.value)}
-                className="flex-1 text-sm outline-none bg-transparent pr-3 placeholder:text-gray-400"
-                style={{ height: 44, color: "#222" }}
-                />
-              </div>
-            </div>
           </div>
 
           {/* Address */}

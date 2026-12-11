@@ -8,21 +8,24 @@ import { AdminBreadcrumbs } from "./breadcrumbs";
 import { useAdminAuth } from "../_hooks/use-admin-auth";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { ApiAdminUser } from "@/lib/admin-types";
 
 export default function AdminLayoutWrapper({
   children,
-  hasSession,
+  initialProfile,
 }: {
   children: React.ReactNode;
-  hasSession: boolean;
+  initialProfile: ApiAdminUser | null;
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
-  const { isAuthenticated, isInitialized, isLoading } = useAdminAuth(hasSession);
-
   const isLoginPage = pathname === "/admin/login";
+  const { isAuthenticated, isInitialized, isLoading } = useAdminAuth(
+    initialProfile,
+    isLoginPage,
+  );
 
   // Don't apply admin layout to login page
   if (isLoginPage) {

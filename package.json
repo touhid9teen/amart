@@ -7,7 +7,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "test": "node scripts/run-tests.mjs",
+    "lint": "eslint app components contexts hooks lib providers scripts tests middleware.ts next.config.ts"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.2",

@@ -14,16 +14,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Product } from "@/lib/types";
+import type { CartItem } from "@/lib/types";
+import { MAX_CART_ITEM_QUANTITY } from "@/lib/cart-utils";
 
 export default function CartPage() {
-  const { cartItems, cartCount, totalAmount, updateCart } = useCart();
+  const { cartItems, totalAmount, updateCart } = useCart();
   const router = useRouter();
   const [proceeding, setProceeding] = useState(false);
 
   const deliveryCharge = 40;
   const grandTotal = totalAmount + deliveryCharge;
-  const items = Object.values(cartItems) as Product[];
+  const items = Object.values(cartItems);
 
   const handleProceed = () => {
     setProceeding(true);
@@ -32,11 +33,11 @@ export default function CartPage() {
   };
 
   const handleQuantityChange = (
-    product: Product,
+    product: CartItem,
     action: "increment" | "decrement"
   ) => {
-    const existing = cartItems[product.id] as any;
-    const updated = { ...cartItems } as any;
+    const existing = cartItems[product.id];
+    const updated = { ...cartItems };
 
     if (action === "increment") {
       if (existing) {
@@ -177,7 +178,7 @@ export default function CartPage() {
                 {/* Item rows */}
                 <div>
                   {items.map((item, idx) => {
-                    const qty = (cartItems[item.id] as any)?.quantity || 0;
+                    const qty = cartItems[item.id]?.quantity || 0;
                     const imgUrl =
                       item.image || "/placeholder.svg?height=300&width=300";
                     const lineTotal = Number(item.sellingPice) * qty;
@@ -288,6 +289,7 @@ export default function CartPage() {
                               onClick={() =>
                                 handleQuantityChange(item, "increment")
                               }
+                              disabled={qty >= MAX_CART_ITEM_QUANTITY}
                               className="flex items-center justify-center transition-colors hover:bg-gray-100"
                               style={{
                                 width: 34,
@@ -295,7 +297,8 @@ export default function CartPage() {
                                 color: "#1f5c2e",
                                 border: "none",
                                 background: "transparent",
-                                cursor: "pointer",
+                                cursor: qty >= MAX_CART_ITEM_QUANTITY ? "not-allowed" : "pointer",
+                                opacity: qty >= MAX_CART_ITEM_QUANTITY ? 0.5 : 1,
                               }}
                               aria-label="Increase quantity"
                             >

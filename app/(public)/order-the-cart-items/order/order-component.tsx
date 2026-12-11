@@ -15,7 +15,6 @@ interface CheckoutFormData {
   firstName: string;
   lastName: string;
   phone: string;
-  email: string;
   city: string;
   area: string;
   address: string;
@@ -28,7 +27,6 @@ interface OrderData {
   first_name: string;
   last_name: string;
   phone: string;
-  email: string;
   city: string;
   area: string;
   postal_code: string;
@@ -94,7 +92,6 @@ export default function CheckoutPage() {
         first_name: formData.firstName.trim(),
         last_name: formData.lastName.trim(),
         phone: formData.phone.trim(),
-        email: formData.email.trim(),
         city: formData.city.trim(),
         area: formData.area.trim(),
         postal_code: formData.postalCode.trim(),

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import ProductDetails from "./product-item-details";
 import { Eye } from "lucide-react";
 import type { ProductItemProps, Product } from "@/lib/types";
+import { MAX_CART_ITEM_QUANTITY } from "@/lib/cart-utils";
 
 export default function ProductItem({
   product,
@@ -13,7 +14,7 @@ export default function ProductItem({
 }: ProductItemProps) {
   const router = useRouter();
   const { cartItems, updateCart } = useCart();
-  const quantity = (cartItems[product.id] as any)?.quantity || 0;
+  const quantity = cartItems[product.id]?.quantity || 0;
 
   const goToProduct = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -30,12 +31,12 @@ export default function ProductItem({
 
   const handleAddToCart = (product: Product) => {
     const clean = cleanProduct(product);
-    const existing = (cartItems[clean.id] as any) || { ...clean, quantity: 0 };
+    const existing = cartItems[clean.id] || { ...clean, quantity: 0 };
     const updated = {
       ...cartItems,
       [clean.id]: {
         ...clean,
-        quantity: existing.quantity + 1,
+        quantity: Math.min(existing.quantity + 1, MAX_CART_ITEM_QUANTITY),
       },
     };
     updateCart(updated);
@@ -43,22 +44,22 @@ export default function ProductItem({
 
   const incrementQuantity = (product: Product) => {
     const clean = cleanProduct(product);
-    const existing = (cartItems[clean.id] as any) || { ...clean, quantity: 0 };
+    const existing = cartItems[clean.id] || { ...clean, quantity: 0 };
     const updated = {
       ...cartItems,
       [clean.id]: {
         ...clean,
-        quantity: existing.quantity + 1,
+        quantity: Math.min(existing.quantity + 1, MAX_CART_ITEM_QUANTITY),
       },
     };
     updateCart(updated);
   };
 
   const decrementQuantity = (product: Product) => {
-    const existing = cartItems[product.id] as any;
+    const existing = cartItems[product.id];
     if (!existing) return;
 
-    const updated = { ...cartItems } as any;
+    const updated = { ...cartItems };
     if (existing.quantity <= 1) {
       delete updated[product.id];
     } else {
@@ -68,7 +69,7 @@ export default function ProductItem({
   };
 
   const discountPercentage = product.mrp
-    ? Math.round(((product.mrp - product.sellingPice) / product.mrp) * 100)
+    ? Math.round(((Number(product.mrp) - Number(product.sellingPice)) / Number(product.mrp)) * 100)
     : 0;
 
   if (!isFeatured) {

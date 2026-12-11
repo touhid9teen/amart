@@ -1,17 +1,28 @@
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import AdminLayoutWrapper from "./admin/_components/admin-layout-wrapper";
-import { ADMIN_TOKEN_KEY } from "@/lib/admin-cookie-keys";
+import { VERIFIED_ADMIN_PROFILE_HEADER } from "@/lib/admin-session";
+import type { ApiAdminUser } from "@/lib/admin-types";
 
 export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(ADMIN_TOKEN_KEY)?.value;
+  const requestHeaders = await headers();
+  let initialProfile: ApiAdminUser | null = null;
+  const encodedProfile = requestHeaders.get(VERIFIED_ADMIN_PROFILE_HEADER);
+  if (encodedProfile) {
+    try {
+      const profile = JSON.parse(decodeURIComponent(encodedProfile)) as ApiAdminUser;
+      if (profile.id && ["admin", "superadmin"].includes(profile.role)) {
+        initialProfile = profile;
+      }
+    } catch {
+      // Protected routes will fetch and validate the profile in the client hook.
+    }
+  }
 
-  // Pass only session presence; never serialize the HTTP-only token to a client component.
   return (
-    <AdminLayoutWrapper hasSession={Boolean(token)}>{children}</AdminLayoutWrapper>
+    <AdminLayoutWrapper initialProfile={initialProfile}>{children}</AdminLayoutWrapper>
   );
 }

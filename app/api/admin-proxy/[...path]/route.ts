@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getEndpoint } from "@/lib/endpoint";
 import { ADMIN_REFRESH_KEY, ADMIN_TOKEN_KEY } from "@/lib/admin-cookie-keys";
+import { buildAdminProxyRequestInit, buildAdminProxyTarget } from "@/lib/admin-proxy-url";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
@@ -18,22 +19,31 @@ async function proxy(request: NextRequest, context: RouteContext) {
   const refreshToken = cookieStore.get(ADMIN_REFRESH_KEY)?.value;
   if (!accessToken) return NextResponse.json({ message: "Authentication required." }, { status: 401 });
 
-  const target = new URL(`/${path.join("/")}`, new URL(getEndpoint("adminLogin")).origin);
-  target.search = request.nextUrl.search;
+  let target: URL;
+  try {
+    target = buildAdminProxyTarget(
+      getEndpoint("adminLogin"),
+      path,
+      request.nextUrl.search,
+    );
+  } catch {
+    return NextResponse.json({ message: "Invalid admin API path." }, { status: 400 });
+  }
+
   const headers = new Headers();
-  const contentType = request.headers.get("content-type");
-  if (contentType) headers.set("content-type", contentType);
-  headers.set("Authorization", `Bearer ${accessToken}`);
+  for (const name of ["accept", "accept-language", "content-type"]) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
 
   const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
-  const send = (token: string) => fetch(target, {
-    method: request.method,
-    headers: { ...Object.fromEntries(headers), Authorization: `Bearer ${token}` },
-    body,
-    cache: "no-store",
-  });
+  const send = (token: string) => fetch(
+    target,
+    buildAdminProxyRequestInit(request.method, headers, body, token),
+  );
 
   let response = await send(accessToken);
+  let refreshedTokens: { access_token: string; refresh_token: string } | undefined;
   if (response.status === 401 && refreshToken) {
     try {
       const refreshed = await fetch(getEndpoint("adminRefreshToken"), {
@@ -46,8 +56,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
         const result = await refreshed.json();
         const tokens = result.data;
         if (tokens?.access_token && tokens?.refresh_token) {
-          cookieStore.set(ADMIN_TOKEN_KEY, tokens.access_token, cookieOptions());
-          cookieStore.set(ADMIN_REFRESH_KEY, tokens.refresh_token, cookieOptions());
+          refreshedTokens = tokens;
           response = await send(tokens.access_token);
         }
       }
@@ -56,10 +65,15 @@ async function proxy(request: NextRequest, context: RouteContext) {
     }
   }
 
-  return new NextResponse(response.body, {
+  const proxyResponse = new NextResponse(response.body, {
     status: response.status,
     headers: { "Content-Type": response.headers.get("content-type") || "application/json" },
   });
+  if (refreshedTokens) {
+    proxyResponse.cookies.set(ADMIN_TOKEN_KEY, refreshedTokens.access_token, cookieOptions());
+    proxyResponse.cookies.set(ADMIN_REFRESH_KEY, refreshedTokens.refresh_token, cookieOptions());
+  }
+  return proxyResponse;
 }
 
 function cookieOptions() {
