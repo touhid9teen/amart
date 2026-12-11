@@ -22,8 +22,7 @@ export default function CartPage() {
   const [proceeding, setProceeding] = useState(false);
 
   const deliveryCharge = 40;
-  const handlingCharge = 2;
-  const grandTotal = Math.floor(totalAmount + deliveryCharge + handlingCharge);
+  const grandTotal = totalAmount + deliveryCharge;
   const items = Object.values(cartItems) as Product[];
 
   const handleProceed = () => {
@@ -46,7 +45,7 @@ export default function CartPage() {
         updated[product.id] = {
           id: product.id,
           name: product.name,
-          sellingPice: product.sellingPice,
+          sellingPice: Number(product.sellingPice),
           quantity: 1,
           image: product.image,
         };

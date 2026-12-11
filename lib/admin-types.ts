@@ -25,17 +25,13 @@ export type AdminRole = "admin" | "superadmin";
 export interface ApiAdminUser {
   id: string;
   email: string;
+  name?: string;
   first_name: string;
   last_name: string;
   role: AdminRole;
   is_active: boolean;
   date_joined: string;
   last_login: string | null;
-}
-
-export interface AdminAuthTokens {
-  access_token: string;
-  refresh_token: string;
 }
 
 export interface AdminLoginCredentials {
@@ -48,7 +44,6 @@ export interface AdminLoginResponse {
   message: string;
   data?: {
     user: ApiAdminUser;
-    tokens: AdminAuthTokens;
   };
 }
 

@@ -39,7 +39,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
   const cleanProduct = (p: Product) => ({
     id: p.id,
     name: p.name,
-    sellingPice: p.sellingPice,
+    sellingPice: Number(p.sellingPice),
     quantity: 1,
     image: p.image,
   });

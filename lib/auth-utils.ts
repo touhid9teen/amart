@@ -24,16 +24,25 @@ export function getCookieValue(name: string): string | null {
 export function getStoredAuthData() {
   const token = getCookieValue("authToken");
   const id = getCookieValue("authId");
-  const email = typeof window !== "undefined" ? localStorage.getItem("email") : null;
+  let email: string | null = null;
+  try {
+    email = typeof window !== "undefined" ? localStorage.getItem("email") : null;
+  } catch {
+    // Storage can be disabled by browser settings.
+  }
   
   return { token, id, email };
 }
 
 // Handle removing direct stored auth data
 export function removeStoredAuthData(): void {
-  // Clear any local storage items
+  // Remove only keys owned by this auth flow; preserve cart and preferences.
   if (typeof window !== "undefined") {
-    localStorage.clear();
+    try {
+      localStorage.removeItem("email");
+    } catch {
+      // Storage can be disabled by browser settings.
+    }
   }
 }
 

@@ -18,6 +18,19 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
+
+const checkoutSchema = z.object({
+  firstName: z.string().trim().min(1, "Enter your first name."),
+  lastName: z.string().trim().min(1, "Enter your last name."),
+  phone: z.string().trim().regex(/^(?:01[3-9]\d{8}|\+8801[3-9]\d{8})$/, "Enter a valid Bangladesh mobile number."),
+  email: z.string().trim().refine((value) => !value || z.email().safeParse(value).success, "Enter a valid email address."),
+  city: z.string(),
+  area: z.string(),
+  address: z.string().trim().min(5, "Enter a complete delivery address."),
+  postalCode: z.string().trim().refine((value) => !value || /^\d{4,10}$/.test(value), "Enter a valid postal code."),
+  orderNotes: z.string(),
+});
 
 export interface CheckoutFormData {
   firstName: string;
@@ -106,6 +119,7 @@ export default function CheckoutComponent({
 }: CheckoutComponentProps) {
   const [paymentMethod, setPaymentMethod] = useState<string>("cod");
   const [formData, setFormData] = useState(initialFormData);
+  const [validationError, setValidationError] = useState("");
   const [location, setLocation] = useState<LocationState>({
     loading: false,
     error: null,
@@ -115,6 +129,18 @@ export default function CheckoutComponent({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    setValidationError("");
+  };
+
+  const submitCheckout = () => {
+    const parsed = checkoutSchema.safeParse(formData);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      setValidationError(firstIssue?.message || "Check your delivery details.");
+      return;
+    }
+    setValidationError("");
+    onOrderSubmit(parsed.data);
   };
 
   const detectLocation = async () => {
@@ -311,6 +337,32 @@ export default function CheckoutComponent({
           {/* Contact Fields */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
+              <Label htmlFor="firstName" className="text-sm font-semibold" style={{ color: "#333" }}>
+                First name <span style={{ color: "#dc2626" }}>*</span>
+              </Label>
+              <input
+                id="firstName"
+                autoComplete="given-name"
+                value={formData.firstName}
+                onChange={(e) => handleInputChange("firstName", e.target.value)}
+                className="w-full rounded-xl px-3 text-sm outline-none"
+                style={{ height: 44, border: "1px solid #e0dcd4", background: "#fafaf8", color: "#333" }}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="lastName" className="text-sm font-semibold" style={{ color: "#333" }}>
+                Last name <span style={{ color: "#dc2626" }}>*</span>
+              </Label>
+              <input
+                id="lastName"
+                autoComplete="family-name"
+                value={formData.lastName}
+                onChange={(e) => handleInputChange("lastName", e.target.value)}
+                className="w-full rounded-xl px-3 text-sm outline-none"
+                style={{ height: 44, border: "1px solid #e0dcd4", background: "#fafaf8", color: "#333" }}
+              />
+            </div>
+            <div className="space-y-1.5">
               <Label
                 htmlFor="phone"
                 className="text-sm font-semibold"
@@ -402,6 +454,21 @@ export default function CheckoutComponent({
             <p className="text-xs" style={{ color: "#999" }}>
               Please provide a detailed address for accurate delivery
             </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="postalCode" className="text-sm font-semibold" style={{ color: "#333" }}>
+              Postal code <span className="font-normal text-gray-500">(optional)</span>
+            </Label>
+            <input
+              id="postalCode"
+              inputMode="numeric"
+              autoComplete="postal-code"
+              value={formData.postalCode}
+              onChange={(e) => handleInputChange("postalCode", e.target.value)}
+              className="w-full rounded-xl px-3 text-sm outline-none"
+              style={{ height: 44, border: "1px solid #e0dcd4", background: "#fafaf8", color: "#333" }}
+            />
           </div>
         </div>
       </SectionCard>
@@ -525,23 +592,20 @@ export default function CheckoutComponent({
       {/* ── Submit Button ── */}
       <div className="pt-1 sticky bottom-0 lg:static" style={{ zIndex: 30 }}>
         <button
-          onClick={() => onOrderSubmit(formData)}
-          disabled={loading || !formData.address.trim() || !formData.phone.trim()}
+          onClick={submitCheckout}
+          disabled={loading}
           className="w-full flex items-center justify-between rounded-2xl font-bold text-base px-6 transition-all duration-200"
           style={{
             height: 60,
             background:
-              loading || !formData.address.trim() || !formData.phone.trim()
+              loading
                 ? "#a3c4ad"
                 : "#1f5c2e",
             color: "#fff",
             border: "none",
-            cursor:
-              loading || !formData.address.trim() || !formData.phone.trim()
-                ? "default"
-                : "pointer",
+            cursor: loading ? "default" : "pointer",
             boxShadow:
-              loading || !formData.address.trim() || !formData.phone.trim()
+              loading
                 ? "none"
                 : "0 4px 20px rgba(31,92,46,0.3)",
           }}
@@ -559,7 +623,13 @@ export default function CheckoutComponent({
           </span>
         </button>
 
-        {(!formData.address.trim() || !formData.phone.trim()) && (
+        {validationError && (
+          <p className="text-xs mt-2.5 text-center" role="alert" style={{ color: "#dc2626" }}>
+            {validationError}
+          </p>
+        )}
+
+        {!validationError && (!formData.address.trim() || !formData.phone.trim()) && (
           <p className="text-xs mt-2.5 text-center" style={{ color: "#dc2626" }}>
             Please enter your {!formData.phone.trim() ? "phone number" : ""}
             {!formData.phone.trim() && !formData.address.trim() ? " and " : ""}

@@ -30,10 +30,6 @@ const getBackendHostname = () => {
 const nextConfig: NextConfig = {
   reactStrictMode: false,
 
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-
   images: {
     remotePatterns: [
       {

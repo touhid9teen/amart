@@ -1,4 +1,5 @@
 import { GetQuery } from "@/lib/queries";
+import type { Order } from "@/lib/types";
 
 export const useOrders = () => {
   const {

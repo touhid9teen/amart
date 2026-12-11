@@ -8,11 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminLogin } from "@/lib/admin-actions";
 import {
-  setAdminTokens,
   setAdminStoredUser,
   setAdminStoredRole,
-  getAdminToken,
 } from "@/lib/cookie-utils";
+import { adminGetProfile } from "@/lib/admin-actions";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -23,11 +22,11 @@ export default function AdminLoginPage() {
   const [error, setError] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  // Check if already logged in (cookie present)
+  // Ask the server to validate the HTTP-only session cookie.
   useEffect(() => {
-    if (getAdminToken()) {
-      setIsAuthenticated(true);
-    }
+    adminGetProfile().then((result) => {
+      if (result.success && result.data) setIsAuthenticated(true);
+    });
   }, []);
 
   // Redirect if already authenticated
@@ -55,12 +54,6 @@ export default function AdminLoginPage() {
       }
 
       if (result.data) {
-        // Set client-side cookies so getAdminToken() works immediately
-        setAdminTokens(
-          result.data.tokens.access_token,
-          result.data.tokens.refresh_token
-        );
-        // Store user data for the UI
         setAdminStoredUser(result.data.user);
         setAdminStoredRole(result.data.user.role);
       }

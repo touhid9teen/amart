@@ -3,17 +3,10 @@ import { CartProvider } from "@/contexts/cart-context";
 import { AuthModalsProvider } from "@/providers/auth-modal-provider";
 import ReactQueryProvider from "@/providers/react-query-provider";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import NextTopLoader from "nextjs-toploader";
 import type React from "react";
 import { Toaster } from "sonner";
 import "./globals.css";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Amart",
@@ -30,7 +23,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans antialiased`} suppressHydrationWarning>
+      <body className="font-sans antialiased" suppressHydrationWarning>
         <NextTopLoader height={3} showSpinner={false} />
         <ReactQueryProvider>
           <AuthProvider>

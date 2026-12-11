@@ -23,21 +23,17 @@ interface CheckoutFormData {
   orderNotes: string;
 }
 
-interface OrderItem {
-  product_name: string;
-  product_id: number;
-  quantity: number;
-  price: number;
-  image: string;
-}
-
 interface OrderData {
   address: string;
-  total_amount: number;
-  delivery_charge: number;
-  status: string;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  email: string;
+  city: string;
+  area: string;
+  postal_code: string;
   order_notes: string;
-  items: OrderItem[];
+  items: { product_id: number; quantity: number }[];
 }
 
 function LoadingSkeleton() {
@@ -80,33 +76,30 @@ function LoadingSkeleton() {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cartItems, totalAmount, updateCart } = useCart();
+  const { cartItems, updateCart } = useCart();
   const { isAuthLoading } = useAuth();
   const [loading, setLoading] = useState(false);
 
   const handleOrderSubmit = async (formData: CheckoutFormData) => {
+    if (loading) return;
+    const items = Object.values(cartItems);
+    if (!items.length || items.some((item) => !Number.isSafeInteger(item.id) || item.id < 1 || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)) {
+      toast.error("Your cart is empty or contains invalid quantities.");
+      return;
+    }
     setLoading(true);
     try {
-      const delivery_charge = 40;
-      const address = formData.address;
-
-      const items: OrderItem[] = (Object.values(cartItems) as any[]).map(
-        (item: any) => ({
-          product_name: item.name,
-          product_id: item.id,
-          quantity: item.quantity,
-          price: item.sellingPice,
-          image: item.image || "",
-        })
-      );
-
       const orderData: OrderData = {
-        address,
-        total_amount: totalAmount + delivery_charge,
-        delivery_charge,
-        status: "open",
+        address: formData.address.trim(),
+        first_name: formData.firstName.trim(),
+        last_name: formData.lastName.trim(),
+        phone: formData.phone.trim(),
+        email: formData.email.trim(),
+        city: formData.city.trim(),
+        area: formData.area.trim(),
+        postal_code: formData.postalCode.trim(),
         order_notes: formData.orderNotes,
-        items,
+        items: items.map(({ id, quantity }) => ({ product_id: id, quantity })),
       };
 
       const res = await submitOrderServer(orderData);
@@ -115,11 +108,12 @@ export default function CheckoutPage() {
         throw new Error(res.message || "Order submission failed.");
       }
 
-      const data = res.data as any;
+      const data = res.data as { order_id?: string } | undefined;
+      if (!data?.order_id) throw new Error("The server did not return an order ID.");
       router.replace(`/order-conformation?page=success&id=${data.order_id}`);
       setTimeout(() => updateCart({}), 0);
     } catch (err) {
-      toast.error("Order failed. Please try again or check your login.");
+      toast.error(err instanceof Error ? err.message : "Order failed. Please try again.");
       console.error(err);
     } finally {
       setLoading(false);

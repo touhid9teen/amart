@@ -9,25 +9,19 @@ import type {
   AdminLoginResponse,
   ApiAdminUser,
 } from "@/lib/admin-types";
+import { ADMIN_REFRESH_KEY, ADMIN_TOKEN_KEY } from "@/lib/admin-cookie-keys";
 
 // ─── Cookie helpers (server-side) ────────────
 
-const ADMIN_TOKEN_KEY = "admin_access_token";
-const ADMIN_REFRESH_KEY = "admin_refresh_token";
-
 async function safeSetCookie(name: string, value: string) {
-  try {
-    const cookieStore = await cookies();
-    cookieStore.set(name, value, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 60 * 24, // 1 day
-    });
-  } catch (err) {
-    console.warn(`[admin-actions] safeSetCookie failed for "${name}":`, err);
-  }
+  const cookieStore = await cookies();
+  cookieStore.set(name, value, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 60 * 60 * 24, // 1 day
+  });
 }
 
 async function removeCookie(name: string) {
@@ -75,7 +69,7 @@ export async function adminLogin(
     const user = (nestedData.user ?? nestedData) as ApiAdminUser | undefined;
 
     if (success && accessToken && refreshToken && user) {
-      await Promise.allSettled([
+      await Promise.all([
         safeSetCookie(ADMIN_TOKEN_KEY, accessToken),
         safeSetCookie(ADMIN_REFRESH_KEY, refreshToken),
       ]);
@@ -85,7 +79,6 @@ export async function adminLogin(
         message,
         data: {
           user,
-          tokens: { access_token: accessToken, refresh_token: refreshToken },
         },
       };
     }
@@ -170,7 +163,6 @@ export async function adminGetProfile(): Promise<{
 
 export async function adminRefreshToken(): Promise<{
   success: boolean;
-  data?: { access_token: string; refresh_token: string };
   message: string;
 }> {
   try {
@@ -194,13 +186,16 @@ export async function adminRefreshToken(): Promise<{
     );
 
     if (data.success && data.data) {
-      await Promise.allSettled([
+      await Promise.all([
         safeSetCookie(ADMIN_TOKEN_KEY, data.data.access_token),
         safeSetCookie(ADMIN_REFRESH_KEY, data.data.refresh_token),
       ]);
     }
 
-    return data;
+    return {
+      success: Boolean(data.success && data.data?.access_token && data.data?.refresh_token),
+      message: data.message || (data.success ? "Token refreshed successfully." : "Token refresh failed."),
+    };
   } catch (error) {
     const result = await handleError(error);
     return {

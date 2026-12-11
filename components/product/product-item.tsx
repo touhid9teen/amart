@@ -23,7 +23,7 @@ export default function ProductItem({
   const cleanProduct = (product: Product) => ({
     id: product?.id,
     name: product?.name,
-    sellingPice: product?.sellingPice,
+    sellingPice: Number(product?.sellingPice),
     quantity: 1,
     image: product?.image,
   });

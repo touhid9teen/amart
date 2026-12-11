@@ -6,9 +6,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { adminGetProfile, adminLogout } from "@/lib/admin-actions";
 import { hasPermission } from "@/lib/services/auth.service";
 import {
-  getAdminToken,
   getAdminStoredUser,
   getAdminStoredRole,
+  setAdminStoredUser,
+  setAdminStoredRole,
   clearAdminSession,
 } from "@/lib/cookie-utils";
 import type { AdminRole, ApiAdminUser, Permission } from "@/lib/admin-types";
@@ -19,11 +20,10 @@ import { toast } from "sonner";
 // ==============================
 
 /**
- * @param serverToken - Token passed from server-side layout.
- *   If provided, the user is considered authenticated immediately
- *   (server already verified the cookie exists).
+ * @param hasServerSession - Whether the server saw an admin cookie. The
+ *   backend profile endpoint still validates the session before access is granted.
  */
-export function useAdminAuth(serverToken?: string) {
+export function useAdminAuth(hasServerSession = false) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [user, setUser] = useState<ApiAdminUser | null>(null);
@@ -32,53 +32,24 @@ export function useAdminAuth(serverToken?: string) {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // On mount: use server-provided token or fall back to client-side cookie
+  // On mount, validate the server-held session against the backend.
   useEffect(() => {
-    // Server already confirmed the cookie exists — trust it immediately
-    if (serverToken) {
-      const stored = getAdminStoredUser();
-      setIsAuthenticated(true);
-      setUser(stored);
-
-      // Background profile refresh (best-effort, don't block auth)
-      adminGetProfile()
-        .then((res) => {
-          if (res.success && res.data) {
-            setUser(res.data);
-            localStorage.setItem("admin_user", JSON.stringify(res.data));
-          }
-          // If profile fails (admin not in DB), that's fine — keep stored data
-        })
-        .catch(() => {
-          // Profile endpoint failed — keep stored data, user is still authenticated
-        });
-
-      setIsInitialized(true);
-      return;
-    }
-
-    // Fallback: client-side cookie check (e.g. during SPA navigation)
-    const token = getAdminToken();
     const stored = getAdminStoredUser();
-
-    if (token) {
-      setIsAuthenticated(true);
-      setUser(stored);
-
-      adminGetProfile()
-        .then((res) => {
-          if (res.success && res.data) {
-            setUser(res.data);
-            localStorage.setItem("admin_user", JSON.stringify(res.data));
-          }
-        })
-        .catch(() => {
-          // Profile failed — keep stored data
-        });
-    }
-
-    setIsInitialized(true);
-  }, [serverToken]); // eslint-disable-line react-hooks/exhaustive-deps
+    setUser(stored);
+    adminGetProfile().then((res) => {
+      if (res.success && res.data) {
+        setIsAuthenticated(true);
+        setUser(res.data);
+        setAdminStoredUser(res.data);
+        setAdminStoredRole(res.data.role);
+      } else {
+        setIsAuthenticated(false);
+        if (hasServerSession) clearAdminSession();
+      }
+    }).catch(() => {
+      setIsAuthenticated(false);
+    }).finally(() => setIsInitialized(true));
+  }, [hasServerSession]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const login = useCallback(
     async (credentials: { email: string; password: string }) => {
@@ -92,8 +63,8 @@ export function useAdminAuth(serverToken?: string) {
         }
 
         if (result.data) {
-          localStorage.setItem("admin_user", JSON.stringify(result.data.user));
-          localStorage.setItem("admin_role", result.data.user.role);
+          setAdminStoredUser(result.data.user);
+          setAdminStoredRole(result.data.user.role);
           setUser(result.data.user);
         }
 
